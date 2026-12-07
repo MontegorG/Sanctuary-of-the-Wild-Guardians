@@ -10,6 +10,15 @@ using Sanctuary.Data;
 var builder = WebApplication.CreateBuilder(args);
 
 // ---------- Configuration ----------
+// Local development convenience: if no signing key is configured (user secrets), use a random one
+// for this run. Sessions then end when the server restarts, which is fine locally.
+// Any other environment must configure Jwt:SigningKey explicitly.
+if (builder.Environment.IsDevelopment() && string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
+{
+    builder.Configuration["Jwt:SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+    Console.WriteLine("warn: Jwt:SigningKey not set; using a temporary development key. Sessions reset when the server restarts.");
+}
+
 builder.Services.AddOptions<TwitchOptions>()
     .Bind(builder.Configuration.GetSection(TwitchOptions.Section))
     .Validate(o => !string.IsNullOrWhiteSpace(o.ClientId), "Twitch:ClientId is required.")
