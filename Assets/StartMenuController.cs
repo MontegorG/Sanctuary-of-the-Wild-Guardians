@@ -1,32 +1,46 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>
-/// Start screen flow: Start -> Twitch sign-in (via the backend) -> main menu.
+/// Start screen flow: Login -> Twitch sign-in (via the backend) -> main menu.
 /// Button hooks (Authenticate, Quit, Options, Back, Continue) keep the same names as before,
-/// so the existing scene wiring still works.
+/// so the existing scene wiring still works. Cancel is added at runtime if not assigned.
 /// </summary>
 public class StartMenuController : MonoBehaviour
 {
+    private const string CancelSpritePath = "UI/Word_CANCEL";
+    private const float ButtonGap = 24f;
+
     [SerializeField] private AuthManager authReference;
     [SerializeField] private GameObject startScreen;
     [SerializeField] private GameObject menuScreen;
     [SerializeField] private GameObject optionsScreen;
     [SerializeField] private GameObject Loading;
 
-    [Header("Optional text fields")]
-    [Tooltip("Shows sign-in progress, the Twitch code, or errors on the start screen. " +
-             "Leave empty to create one automatically in the same style as the title, just below the Login button.")]
+    [Header("Optional (created automatically when empty)")]
+    [Tooltip("Sign-in progress and errors on the start screen. Empty: a white, single-line copy of the title text is placed under the Login button.")]
     [SerializeField] private TMP_Text statusText;
+    [Tooltip("Login button on the start screen. Empty: the first button found on the start screen.")]
+    [SerializeField] private Button loginButton;
+    [Tooltip("Cancel button shown beside Login while signing in. Empty: a copy of the Login button with the CANCEL word.")]
+    [SerializeField] private Button cancelButton;
+
+    [Header("Optional")]
     [Tooltip("Shows the signed-in player's name on the menu screen.")]
     [SerializeField] private TMP_Text playerNameText;
-    [Tooltip("Optional 'Remember this device' toggle on the start screen. Just assign it; no event wiring needed.")]
-    [SerializeField] private UnityEngine.UI.Toggle rememberDeviceToggle;
+    [Tooltip("'Remember this device' toggle on the start screen. Just assign it; no event wiring needed.")]
+    [SerializeField] private Toggle rememberDeviceToggle;
+
+    private RectTransform _loginRect;
+    private RectTransform _cancelRect;
+    private Vector2 _loginHome;
 
     private void Start()
     {
         ShowStartScreen();
         SetLoading(false);
+        SetUpLoginButtons();
         EnsureStatusText();
         authReference.StatusChanged += OnAuthStatusChanged;
 
@@ -52,7 +66,7 @@ public class StartMenuController : MonoBehaviour
         }
     }
 
-    /// <summary>Start button.</summary>
+    /// <summary>Login button. While waiting on Twitch, it reopens the Twitch page instead.</summary>
     public void Authenticate()
     {
         if (authReference.IsSignedIn)
@@ -60,10 +74,21 @@ public class StartMenuController : MonoBehaviour
             ShowMenuScreen();
             return;
         }
+        if (authReference.Status == AuthManager.AuthStatus.WaitingForTwitch)
+        {
+            authReference.ReopenTwitchPage();
+            return;
+        }
         authReference.BeginSignIn();
     }
 
-    /// <summary>Quit button on the menu: sign out and return to the start screen.</summary>
+    /// <summary>Cancel button: abandon the sign-in and return to the normal start screen.</summary>
+    public void CancelLogin()
+    {
+        authReference.CancelSignIn();
+    }
+
+    /// <summary>Logout button on the menu: sign out and return to the start screen.</summary>
     public void Quit()
     {
         authReference.SignOut();
@@ -89,7 +114,8 @@ public class StartMenuController : MonoBehaviour
 
     private void OnAuthStatusChanged(AuthManager.AuthStatus status)
     {
-        SetText(statusText, authReference.StatusMessage);
+        SetText(statusText, status == AuthManager.AuthStatus.SignedIn ? string.Empty : authReference.StatusMessage);
+        ShowCancel(authReference.IsSigningIn);
 
         switch (status)
         {
@@ -116,9 +142,98 @@ public class StartMenuController : MonoBehaviour
         }
     }
 
+    // ---------- Login / Cancel buttons ----------
+
+    private void SetUpLoginButtons()
+    {
+        if (loginButton == null && startScreen != null)
+        {
+            loginButton = startScreen.GetComponentInChildren<Button>(true);
+        }
+        if (loginButton == null)
+        {
+            return;
+        }
+
+        _loginRect = (RectTransform)loginButton.transform;
+        _loginHome = _loginRect.anchoredPosition;
+
+        if (cancelButton == null)
+        {
+            cancelButton = CreateCancelButton();
+        }
+        else
+        {
+            cancelButton.onClick.AddListener(CancelLogin);
+        }
+
+        if (cancelButton != null)
+        {
+            _cancelRect = (RectTransform)cancelButton.transform;
+            cancelButton.gameObject.SetActive(false);
+        }
+    }
+
+    /// <summary>Copies the Login button (same tint, colors and size rules) and swaps in the CANCEL word.</summary>
+    private Button CreateCancelButton()
+    {
+        var copy = Instantiate(loginButton.gameObject, loginButton.transform.parent);
+        copy.name = "Cancel (auto)";
+        var button = copy.GetComponent<Button>();
+        button.onClick = new Button.ButtonClickedEvent(); // drop the copied Login handler
+        button.onClick.AddListener(CancelLogin);
+
+        var word = Resources.Load<Sprite>(CancelSpritePath);
+        var image = copy.GetComponent<Image>();
+        if (word != null && image != null)
+        {
+            var loginSprite = loginButton.GetComponent<Image>()?.sprite;
+            image.sprite = word;
+
+            // Keep the same on-screen proportions as the Login word.
+            var rect = (RectTransform)copy.transform;
+            if (loginSprite != null)
+            {
+                var scaleX = _loginRect.sizeDelta.x / loginSprite.rect.width;
+                var heightRatio = loginSprite.rect.height / word.rect.height;
+                rect.sizeDelta = new Vector2(word.rect.width * scaleX * heightRatio, _loginRect.sizeDelta.y);
+            }
+        }
+        else
+        {
+            Debug.LogWarning($"Cancel word sprite not found at Resources/{CancelSpritePath}.");
+        }
+        return button;
+    }
+
+    /// <summary>Shows or hides Cancel. With Cancel visible, the pair is centered where Login normally sits.</summary>
+    private void ShowCancel(bool show)
+    {
+        if (_loginRect == null || _cancelRect == null)
+        {
+            return;
+        }
+
+        cancelButton.gameObject.SetActive(show);
+        if (!show)
+        {
+            _loginRect.anchoredPosition = _loginHome;
+            return;
+        }
+
+        var loginWidth = _loginRect.sizeDelta.x;
+        var cancelWidth = _cancelRect.sizeDelta.x;
+        var total = loginWidth + ButtonGap + cancelWidth;
+        _loginRect.anchoredPosition = new Vector2(_loginHome.x - total / 2f + loginWidth / 2f, _loginHome.y);
+        _cancelRect.anchoredPosition = new Vector2(_loginHome.x + total / 2f - cancelWidth / 2f, _loginHome.y);
+    }
+
+    // ---------- Status line ----------
+
     /// <summary>
-    /// If no status text is assigned, copy the start screen's title text (same font, material and color)
-    /// into a smaller, centered line just below the Login button. Keeps messages in the menu's style.
+    /// If no status text is assigned, copy the start screen's title text (same font and outline) into a
+    /// white, single-line status under the Login button. One font size is used for every message: the
+    /// largest size at which the longest possible message still fits on one line.
     /// </summary>
     private void EnsureStatusText()
     {
@@ -137,22 +252,41 @@ public class StartMenuController : MonoBehaviour
         label.name = "Status Text (auto)";
         statusText = label.GetComponent<TMP_Text>();
         statusText.text = string.Empty;
+        statusText.enableVertexGradient = false; // the title uses a color gradient; messages are plain white
+        statusText.color = Color.white;
+        statusText.fontStyle = FontStyles.Normal;
         statusText.enableAutoSizing = false;
-        statusText.fontSize = Mathf.Round(title.fontSize * 0.4f);
         statusText.alignment = TextAlignmentOptions.Center;
-        statusText.textWrappingMode = TextWrappingModes.Normal;
+        statusText.textWrappingMode = TextWrappingModes.NoWrap;
+        statusText.overflowMode = TextOverflowModes.Overflow;
         statusText.raycastTarget = false;
 
         var rect = (RectTransform)label.transform;
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(0.5f, 1f);
-        rect.sizeDelta = new Vector2(600f, 60f);
+        var canvasWidth = ((RectTransform)startScreen.transform).rect.width;
+        var width = Mathf.Max(300f, (canvasWidth > 0 ? canvasWidth : 800f) - 80f);
+        rect.sizeDelta = new Vector2(width, 40f);
 
-        var login = startScreen.GetComponentInChildren<UnityEngine.UI.Button>(true);
-        var loginRect = login != null ? (RectTransform)login.transform : null;
-        rect.anchoredPosition = loginRect != null
-            ? loginRect.anchoredPosition - new Vector2(loginRect.anchoredPosition.x, loginRect.sizeDelta.y * 0.5f + 12f)
-            : new Vector2(0f, -170f);
+        statusText.fontSize = FitOneLine(statusText, width, title.fontSize * 0.4f);
+
+        var loginY = _loginRect != null ? _loginHome.y - _loginRect.sizeDelta.y * 0.5f : -160f;
+        rect.anchoredPosition = new Vector2(0f, loginY - 14f);
+    }
+
+    private static float FitOneLine(TMP_Text text, float width, float maxSize)
+    {
+        var size = maxSize;
+        foreach (var message in AuthMessages.AllForSizing)
+        {
+            text.fontSize = 100f;
+            var preferred = text.GetPreferredValues(message, float.PositiveInfinity, float.PositiveInfinity).x;
+            if (preferred > 0f)
+            {
+                size = Mathf.Min(size, 100f * width / preferred);
+            }
+        }
+        return Mathf.Floor(size);
     }
 
     private void ShowStartScreen()

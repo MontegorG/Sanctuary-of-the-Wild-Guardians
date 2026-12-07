@@ -53,6 +53,7 @@ public class AuthManager : MonoBehaviour
     public event Action<AuthStatus> StatusChanged;
 
     private string _refreshToken;
+    private string _verificationUri;
     private DateTimeOffset _sessionExpiresAt;
     private Coroutine _signIn;
     private Coroutine _keepAlive;
@@ -97,16 +98,34 @@ public class AuthManager : MonoBehaviour
         _signIn = StartCoroutine(SignInFlow());
     }
 
+    /// <summary>True while a sign-in is in progress and can be cancelled.</summary>
+    public bool IsSigningIn => Status == AuthStatus.Starting || Status == AuthStatus.WaitingForTwitch;
+
+    /// <summary>
+    /// Stops an in-progress sign-in (the Cancel button). The half-finished Twitch request simply expires
+    /// on the server; nothing is left waiting in the game.
+    /// </summary>
     public void CancelSignIn()
     {
+        var wasSigningIn = IsSigningIn;
         if (_signIn != null)
         {
             StopCoroutine(_signIn);
             _signIn = null;
         }
+        _verificationUri = null;
         if (Status != AuthStatus.SignedIn)
         {
-            SetStatus(AuthStatus.SignedOut, string.Empty);
+            SetStatus(AuthStatus.SignedOut, wasSigningIn ? AuthMessages.Cancelled : string.Empty);
+        }
+    }
+
+    /// <summary>Opens the Twitch approval page again, e.g. if the player closed the browser tab.</summary>
+    public void ReopenTwitchPage()
+    {
+        if (Status == AuthStatus.WaitingForTwitch && !string.IsNullOrEmpty(_verificationUri))
+        {
+            Application.OpenURL(_verificationUri);
         }
     }
 
@@ -127,20 +146,21 @@ public class AuthManager : MonoBehaviour
 
     private IEnumerator SignInFlow()
     {
-        SetStatus(AuthStatus.Starting, "Contacting the sanctuary...");
+        SetStatus(AuthStatus.Starting, AuthMessages.Contacting);
 
         ApiResult start = default;
         yield return ApiClient.PostJson("/auth/twitch/device", new StartLoginRequest { rememberDevice = RememberDevice }, null, r => start = r);
         if (!start.IsSuccess)
         {
-            Fail(start.IsNetworkError ? "The sanctuary can't be reached right now. Please try again shortly." : "Sign-in couldn't start. Please try again.", start);
+            Fail(start.IsNetworkError ? AuthMessages.Unreachable : AuthMessages.CouldNotStart, start);
             yield break;
         }
 
         var login = start.Parse<StartLoginResponse>();
         UserCode = login.userCode;
+        _verificationUri = login.verificationUri;
         Application.OpenURL(login.verificationUri);
-        SetStatus(AuthStatus.WaitingForTwitch, $"Approve the sign-in on Twitch (code {login.userCode}).");
+        SetStatus(AuthStatus.WaitingForTwitch, AuthMessages.ApproveOnTwitch(login.userCode));
 
         var interval = Mathf.Max(1, login.pollIntervalSeconds);
         var deadline = Time.realtimeSinceStartup + Mathf.Max(60, login.expiresInSeconds);
@@ -172,20 +192,20 @@ public class AuthManager : MonoBehaviour
             }
             if (state == "expired")
             {
-                Fail("The sign-in link expired. Press Start to try again.", poll);
+                Fail(AuthMessages.LinkExpired, poll);
                 yield break;
             }
 
-            Fail("Twitch sign-in failed. Please try again.", poll);
+            Fail(AuthMessages.TwitchFailed, poll);
             yield break;
         }
 
-        Fail("The sign-in link expired. Press Start to try again.", default);
+        Fail(AuthMessages.LinkExpired, default);
     }
 
     private IEnumerator ResumeSession(string refreshToken)
     {
-        SetStatus(AuthStatus.Starting, "Welcome back...");
+        SetStatus(AuthStatus.Starting, AuthMessages.WelcomeBack);
 
         ApiResult result = default;
         yield return ApiClient.PostJson("/auth/refresh", new RefreshRequest { refreshToken = refreshToken }, null, r => result = r);
@@ -202,7 +222,7 @@ public class AuthManager : MonoBehaviour
             ForgetSavedSession(); // expired or signed out elsewhere: sign in again
             PlayerPrefs.Save();
         }
-        SetStatus(AuthStatus.SignedOut, result.IsNetworkError ? "The sanctuary can't be reached right now. Please try again shortly." : string.Empty);
+        SetStatus(AuthStatus.SignedOut, result.IsNetworkError ? AuthMessages.Unreachable : string.Empty);
     }
 
     /// <summary>Renews the session a few minutes before it expires, for as long as the game is open.</summary>
@@ -227,7 +247,7 @@ public class AuthManager : MonoBehaviour
                 ClearSession();
                 ForgetSavedSession();
                 PlayerPrefs.Save();
-                SetStatus(AuthStatus.SignedOut, "Your session ended. Please sign in again.");
+                SetStatus(AuthStatus.SignedOut, AuthMessages.SessionEnded);
                 yield break;
             }
             // Network error: try again shortly.
