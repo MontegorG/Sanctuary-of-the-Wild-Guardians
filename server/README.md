@@ -64,6 +64,29 @@ it starts the flow, the player approves on twitch.tv, the server receives the Tw
 issues the game's own session (see Sessions above). Because no Twitch token is kept, there's no ongoing
 Twitch session to re-validate hourly.
 
+## Game data
+
+Buildings, species, missions, gear and tuning rules live in `server/content/*.json` (comments allowed).
+They're copied next to the app on build and validated at startup: a typo (say, a mission dropping a species
+that doesn't exist) stops the server with a message listing every problem. Edit, restart, done.
+
+## Game endpoints (all need a session token)
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET | `/sanctuary` | Wallet, buildings, animals, guardian gear (created with the starter kit on first visit) |
+| POST | `/sanctuary/buildings/{id}/upgrade` | Pay and start a real-time upgrade |
+| POST | `/sanctuary/animals/{id}/admit` | Move a waiting animal into a clinic pen (pays care cost) |
+| POST | `/sanctuary/animals/{id}/release` | Release a healed animal or companion for its reward |
+| POST | `/sanctuary/animals/{id}/keep` | Move a healed animal to the Companion Grove; body `{ "swapOutAnimalId": "..." }` when full |
+| POST | `/sanctuary/gear/{id}/equip`, `/unequip`, `/upgrade` | Manage the guardian's gear |
+| GET | `/sanctuary/missions` | Today's Daily Solo Missions |
+| POST | `/sanctuary/missions/daily/{missionId}/start` | Send the guardian on one |
+| POST | `/sanctuary/missions/runs/{runId}/claim` | Collect the rewards of a finished mission |
+| POST | `/sanctuary/dev/rescue`, `/sanctuary/dev/gear` | **Development only**: add an animal or item for testing |
+
+Rule violations (not enough resources, pens full...) return 409 with `{ code, message, shortfall }`.
+
 ## Database migrations
 
 ```powershell

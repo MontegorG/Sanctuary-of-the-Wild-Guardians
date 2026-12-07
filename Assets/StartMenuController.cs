@@ -38,6 +38,7 @@ public class StartMenuController : MonoBehaviour
     [SerializeField] private float noticeFadeSeconds = 1f;
 
     private Coroutine _fade;
+    private Sanctuary.Game.SanctuaryHud _hud;
     private RectTransform _loginRect;
     private RectTransform _cancelRect;
     private Vector2 _loginHome;
@@ -114,9 +115,28 @@ public class StartMenuController : MonoBehaviour
         menuScreen.SetActive(true);
     }
 
+    /// <summary>Continue button: opens the sanctuary screens over the menu.</summary>
     public void Continue()
     {
-        // Phase 2: load the sanctuary scene.
+        if (!authReference.IsSignedIn || _hud != null)
+        {
+            return;
+        }
+        menuScreen.SetActive(false);
+        _hud = Sanctuary.Game.SanctuaryHud.Open(authReference, () =>
+        {
+            _hud = null;
+            if (authReference.IsSignedIn) ShowMenuScreen();
+        });
+    }
+
+    private void CloseHud()
+    {
+        if (_hud != null)
+        {
+            Destroy(_hud.gameObject);
+            _hud = null;
+        }
     }
 
     private void OnAuthStatusChanged(AuthManager.AuthStatus status)
@@ -134,11 +154,12 @@ public class StartMenuController : MonoBehaviour
             case AuthManager.AuthStatus.SignedIn:
                 SetLoading(false);
                 SetText(playerNameText, authReference.CurrentPlayer?.displayName);
-                ShowMenuScreen();
+                if (_hud == null) ShowMenuScreen(); // a background session renewal shouldn't close the sanctuary
                 break;
 
             case AuthManager.AuthStatus.SignedOut:
-                // Also covers a session that ends while the menu is open.
+                // Also covers a session that ends while the menu or sanctuary is open.
+                CloseHud();
                 SetLoading(false);
                 ShowStartScreen();
                 break;
