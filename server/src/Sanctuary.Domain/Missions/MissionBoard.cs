@@ -15,13 +15,26 @@ public sealed record ClaimResult(
 /// <summary>Mission rules: which Daily Solo Missions are offered, starting them, and claiming rewards.</summary>
 public static class MissionBoard
 {
-    /// <summary>The daily period <paramref name="now"/> falls in (days start at the reset hour, UTC).</summary>
-    public static DateOnly DayKey(DateTimeOffset now, DailySoloRules rules) =>
-        DateOnly.FromDateTime(now.UtcDateTime.AddHours(-rules.ResetHourUtc));
+    /// <summary>
+    /// The daily period <paramref name="now"/> falls in: days start at the reset hour, local time
+    /// in the reset time zone (so a 4 AM Eastern reset stays at 4 AM through daylight saving).
+    /// </summary>
+    public static DateOnly DayKey(DateTimeOffset now, DailySoloRules rules)
+    {
+        var local = TimeZoneInfo.ConvertTime(now, Zone(rules));
+        return DateOnly.FromDateTime(local.DateTime.AddHours(-rules.ResetHour));
+    }
 
-    public static DateTimeOffset NextReset(DateTimeOffset now, DailySoloRules rules) =>
-        new DateTimeOffset(DayKey(now, rules).AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
-            .AddHours(rules.ResetHourUtc);
+    public static DateTimeOffset NextReset(DateTimeOffset now, DailySoloRules rules)
+    {
+        var zone = Zone(rules);
+        var localReset = DayKey(now, rules).AddDays(1).ToDateTime(new TimeOnly(rules.ResetHour, 0));
+        // If the reset hour falls in a skipped daylight-saving hour, move it an hour later.
+        if (zone.IsInvalidTime(localReset)) localReset = localReset.AddHours(1);
+        return new DateTimeOffset(localReset, zone.GetUtcOffset(localReset)).ToUniversalTime();
+    }
+
+    private static TimeZoneInfo Zone(DailySoloRules rules) => TimeZoneInfo.FindSystemTimeZoneById(rules.ResetTimeZone);
 
     /// <summary>
     /// Today's Daily Solo Missions for a player: the ones already started today, topped up

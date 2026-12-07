@@ -16,7 +16,8 @@
   "missionRewards": { "minRewardPercent": 50, "ownerBonusPercentPerHqLevel": 25 },
 
   // Daily Solo Missions: picked from the missions above (those the player's HQ allows).
-  "dailySolo": { "missionsPerDay": 3, "resetHourUtc": 0 },
+  // They refresh at resetHour local time in resetTimeZone (4 AM Eastern, following daylight saving).
+  "dailySolo": { "missionsPerDay": 3, "resetHour": 4, "resetTimeZone": "America/New_York" },
 
   // What a brand-new player starts with.
   "starter": {

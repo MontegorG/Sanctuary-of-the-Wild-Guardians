@@ -109,12 +109,36 @@ public class MissionTests
     }
 
     [Fact]
-    public void Day_rolls_over_at_the_reset_hour()
+    public void Day_rolls_over_at_4am_eastern()
     {
         var rules = Content.Rules.DailySolo;
+        // December is EST (UTC-5): 4 AM Eastern = 09:00 UTC.
         Assert.Equal(new DateOnly(2026, 12, 7), MissionBoard.DayKey(T0, rules));
-        Assert.Equal(new DateOnly(2026, 12, 8), MissionBoard.DayKey(new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero), rules));
-        Assert.Equal(new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero), MissionBoard.NextReset(T0, rules));
+        Assert.Equal(new DateOnly(2026, 12, 7), MissionBoard.DayKey(new DateTimeOffset(2026, 12, 8, 8, 59, 0, TimeSpan.Zero), rules));
+        Assert.Equal(new DateOnly(2026, 12, 8), MissionBoard.DayKey(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero), rules));
+        Assert.Equal(new DateTimeOffset(2026, 12, 8, 9, 0, 0, TimeSpan.Zero), MissionBoard.NextReset(T0, rules));
+    }
+
+    [Fact]
+    public void Reset_stays_at_4am_eastern_in_summer()
+    {
+        var rules = Content.Rules.DailySolo;
+        // July is EDT (UTC-4): 4 AM Eastern = 08:00 UTC.
+        var july = new DateTimeOffset(2027, 7, 1, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new DateTimeOffset(2027, 7, 2, 8, 0, 0, TimeSpan.Zero), MissionBoard.NextReset(july, rules));
+        Assert.Equal(new DateOnly(2027, 7, 1), MissionBoard.DayKey(new DateTimeOffset(2027, 7, 2, 7, 59, 0, TimeSpan.Zero), rules));
+    }
+
+    [Fact]
+    public void Daylight_saving_change_days_still_reset_once()
+    {
+        var rules = Content.Rules.DailySolo;
+        // US clocks spring forward on 2027-03-14 at 2 AM; reset is 4 AM EDT = 08:00 UTC.
+        var before = new DateTimeOffset(2027, 3, 13, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new DateTimeOffset(2027, 3, 14, 8, 0, 0, TimeSpan.Zero), MissionBoard.NextReset(before, rules));
+        // Fall back on 2027-11-07; reset is 4 AM EST = 09:00 UTC.
+        var fall = new DateTimeOffset(2027, 11, 6, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new DateTimeOffset(2027, 11, 7, 9, 0, 0, TimeSpan.Zero), MissionBoard.NextReset(fall, rules));
     }
 
     [Fact]

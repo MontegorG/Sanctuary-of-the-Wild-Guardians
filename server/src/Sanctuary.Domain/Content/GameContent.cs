@@ -82,7 +82,11 @@ public sealed class GameContent
         if (!Buildings.ContainsKey(Headquarters)) errors.Add($"A building with id '{Headquarters}' is required.");
         if (Rules.CompanionSlots < 0) errors.Add("companionSlots can't be negative.");
         if (Rules.DailySolo.MissionsPerDay < 0) errors.Add("dailySolo.missionsPerDay can't be negative.");
-        if (Rules.DailySolo.ResetHourUtc is < 0 or > 23) errors.Add("dailySolo.resetHourUtc must be 0-23.");
+        if (Rules.DailySolo.ResetHour is < 0 or > 23) errors.Add("dailySolo.resetHour must be 0-23.");
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(Rules.DailySolo.ResetTimeZone, out _))
+        {
+            errors.Add($"dailySolo.resetTimeZone '{Rules.DailySolo.ResetTimeZone}' isn't a known time zone.");
+        }
         if (Rules.MissionRewards.MinRewardPercent is < 0 or > 100) errors.Add("missionRewards.minRewardPercent must be 0-100.");
         if (Missions.Values.Count(m => m.RequiresHeadquarters <= 1) < Rules.DailySolo.MissionsPerDay)
         {

@@ -144,8 +144,10 @@ public sealed class DailySoloRules
 {
     /// <summary>Daily Solo Missions offered to each player per day.</summary>
     public int MissionsPerDay { get; init; } = 3;
-    /// <summary>Hour (UTC, 0-23) when the daily missions refresh.</summary>
-    public int ResetHourUtc { get; init; }
+    /// <summary>Local hour (0-23) in <see cref="ResetTimeZone"/> when the daily missions refresh.</summary>
+    public int ResetHour { get; init; } = 4;
+    /// <summary>IANA time zone id for the reset (daylight saving is followed).</summary>
+    public string ResetTimeZone { get; init; } = "America/New_York";
 }
 
 public sealed class GearDef
