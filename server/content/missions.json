@@ -1,0 +1,148 @@
+// Missions. Real-time; rewards are claimed once the timer ends. Missions always succeed.
+//
+// ownerRewards  -> the sanctuary's owner: materials (rolled min-max, then raised by the owner's
+//                  Headquarters level, see rules.json) and, for some missions, rescued animals.
+// runnerRewards -> each player who ran it: gear parts, coins and a chance at gear.
+// In a Daily Solo Mission the player is both owner and runner, so they get both.
+//
+// Under recommendedPower (the runners' combined power) every reward shrinks, down to the floor in rules.json.
+// animals / gear: chancePercent that something drops, then one entry picked by weight.
+[
+  // ---------- Headquarters 1 ----------
+  {
+    "id": "creek-cleanup", "name": "Clear the Creek", "type": "rescue",
+    "description": "Pull snares and litter out of the creek and bring home anything caught in them.",
+    "durationSeconds": 300, "recommendedPower": 12, "requiresHeadquarters": 1,
+    "ownerRewards": {
+      "resources": { "supplies": { "min": 15, "max": 25 } },
+      "animals": { "chancePercent": 70, "entries": [ { "id": "fox", "weight": 3 }, { "id": "owl", "weight": 2 }, { "id": "otter", "weight": 1 } ] }
+    },
+    "runnerRewards": { "resources": { "gearParts": { "min": 4, "max": 8 }, "coins": { "min": 10, "max": 15 } } }
+  },
+  {
+    "id": "woodland-patrol", "name": "Woodland Patrol", "type": "rescue",
+    "description": "Walk the forest edge and look for animals in trouble.",
+    "durationSeconds": 900, "recommendedPower": 16, "requiresHeadquarters": 1,
+    "ownerRewards": {
+      "resources": { "supplies": { "min": 20, "max": 35 }, "food": { "min": 5, "max": 15 } },
+      "animals": { "chancePercent": 85, "entries": [ { "id": "fox", "weight": 3 }, { "id": "owl", "weight": 3 }, { "id": "deer", "weight": 1 } ] }
+    },
+    "runnerRewards": {
+      "resources": { "gearParts": { "min": 6, "max": 12 }, "coins": { "min": 15, "max": 25 } },
+      "gear": { "chancePercent": 10, "entries": [ { "id": "scout-hood", "weight": 1 }, { "id": "marsh-waders", "weight": 1 } ] }
+    }
+  },
+  {
+    "id": "feeding-rounds", "name": "Feeding Rounds", "type": "tend",
+    "description": "Prepare meals and check on every animal in the pens.",
+    "durationSeconds": 600, "recommendedPower": 12, "requiresHeadquarters": 1,
+    "ownerRewards": { "resources": { "food": { "min": 25, "max": 40 }, "medicine": { "min": 10, "max": 20 } } },
+    "runnerRewards": { "resources": { "gearParts": { "min": 5, "max": 10 }, "coins": { "min": 10, "max": 20 } } }
+  },
+  {
+    "id": "berry-gathering", "name": "Gather Berries and Bark", "type": "gather",
+    "description": "Forage the hedgerows for food and building materials.",
+    "durationSeconds": 900, "recommendedPower": 14, "requiresHeadquarters": 1,
+    "ownerRewards": { "resources": { "supplies": { "min": 50, "max": 80 }, "food": { "min": 20, "max": 35 } } },
+    "runnerRewards": { "resources": { "gearParts": { "min": 6, "max": 10 }, "coins": { "min": 15, "max": 25 } } }
+  },
+  {
+    "id": "fence-mending", "name": "Mend the Fences", "type": "defend",
+    "description": "Poacher scouts were seen nearby. Patch the fences and chase them off.",
+    "durationSeconds": 1200, "recommendedPower": 18, "requiresHeadquarters": 1,
+    "ownerRewards": { "resources": { "supplies": { "min": 30, "max": 50 }, "coins": { "min": 20, "max": 40 } } },
+    "runnerRewards": {
+      "resources": { "gearParts": { "min": 10, "max": 16 }, "coins": { "min": 20, "max": 35 } },
+      "gear": { "chancePercent": 20, "entries": [ { "id": "scout-hood", "weight": 1 }, { "id": "handlers-gloves", "weight": 1 }, { "id": "rescue-net", "weight": 1 } ] }
+    }
+  },
+
+  // ---------- Headquarters 2 ----------
+  {
+    "id": "trap-line-sweep", "name": "Sweep the Trap Lines", "type": "rescue",
+    "description": "Dismantle a line of traps set by the poachers and free anything caught.",
+    "durationSeconds": 2700, "recommendedPower": 30, "requiresHeadquarters": 2,
+    "ownerRewards": {
+      "resources": { "supplies": { "min": 60, "max": 100 }, "medicine": { "min": 15, "max": 30 } },
+      "animals": { "chancePercent": 90, "entries": [ { "id": "otter", "weight": 2 }, { "id": "deer", "weight": 2 }, { "id": "badger", "weight": 1 } ] },
+      "animalRolls": 2
+    },
+    "runnerRewards": {
+      "resources": { "gearParts": { "min": 15, "max": 25 }, "coins": { "min": 30, "max": 50 } },
+      "gear": { "chancePercent": 25, "entries": [ { "id": "oilskin-coat", "weight": 2 }, { "id": "rescue-net", "weight": 2 }, { "id": "warden-helm", "weight": 1 } ] }
+    }
+  },
+  {
+    "id": "herb-foraging", "name": "Forage Healing Herbs", "type": "gather",
+    "description": "Search the valley meadows for the herbs the clinic runs on.",
+    "durationSeconds": 1800, "recommendedPower": 26, "requiresHeadquarters": 2,
+    "ownerRewards": { "resources": { "medicine": { "min": 60, "max": 90 }, "food": { "min": 20, "max": 40 } } },
+    "runnerRewards": { "resources": { "gearParts": { "min": 12, "max": 20 }, "coins": { "min": 25, "max": 40 } } }
+  },
+  {
+    "id": "clinic-night-shift", "name": "Clinic Night Shift", "type": "tend",
+    "description": "Stay up with the patients through a long, stormy night.",
+    "durationSeconds": 3600, "recommendedPower": 28, "requiresHeadquarters": 2,
+    "ownerRewards": { "resources": { "food": { "min": 50, "max": 80 }, "medicine": { "min": 40, "max": 70 }, "coins": { "min": 20, "max": 40 } } },
+    "runnerRewards": { "resources": { "gearParts": { "min": 15, "max": 25 }, "coins": { "min": 30, "max": 50 } } }
+  },
+  {
+    "id": "drive-off-poachers", "name": "Drive Off the Poachers", "type": "defend",
+    "description": "A poacher crew is circling the sanctuary. Send them running.",
+    "durationSeconds": 3600, "recommendedPower": 34, "requiresHeadquarters": 2,
+    "ownerRewards": { "resources": { "supplies": { "min": 80, "max": 120 }, "coins": { "min": 50, "max": 80 } } },
+    "runnerRewards": {
+      "resources": { "gearParts": { "min": 20, "max": 30 }, "coins": { "min": 40, "max": 60 } },
+      "gear": { "chancePercent": 35, "entries": [ { "id": "oilskin-coat", "weight": 2 }, { "id": "handlers-gloves", "weight": 2 }, { "id": "pathfinder-boots", "weight": 1 }, { "id": "falconer-gauntlet", "weight": 1 } ] }
+    }
+  },
+
+  // ---------- Headquarters 3 ----------
+  {
+    "id": "poacher-camp", "name": "Raid a Poacher Camp", "type": "rescue",
+    "description": "Break into a poacher camp at night and carry the captive animals home.",
+    "durationSeconds": 10800, "recommendedPower": 60, "requiresHeadquarters": 3,
+    "ownerRewards": {
+      "resources": { "supplies": { "min": 150, "max": 220 }, "medicine": { "min": 40, "max": 70 }, "coins": { "min": 60, "max": 100 } },
+      "animals": { "chancePercent": 100, "entries": [ { "id": "deer", "weight": 2 }, { "id": "badger", "weight": 2 }, { "id": "hawk", "weight": 1 } ] },
+      "animalRolls": 2
+    },
+    "runnerRewards": {
+      "resources": { "gearParts": { "min": 40, "max": 60 }, "coins": { "min": 80, "max": 120 } },
+      "gear": { "chancePercent": 50, "entries": [ { "id": "warden-helm", "weight": 2 }, { "id": "barkweave-mail", "weight": 2 }, { "id": "guardian-bow", "weight": 2 }, { "id": "antler-crown", "weight": 1 } ] }
+    }
+  },
+  {
+    "id": "timber-haul", "name": "Haul Timber", "type": "gather",
+    "description": "Bring fallen timber down from the ridge for new enclosures.",
+    "durationSeconds": 7200, "recommendedPower": 50, "requiresHeadquarters": 3,
+    "ownerRewards": { "resources": { "supplies": { "min": 300, "max": 450 }, "coins": { "min": 40, "max": 70 } } },
+    "runnerRewards": { "resources": { "gearParts": { "min": 30, "max": 45 }, "coins": { "min": 60, "max": 90 } } }
+  },
+  {
+    "id": "hold-the-gate", "name": "Hold the Gate", "type": "defend",
+    "description": "The evil faction is marching on the sanctuary. Hold the gate until they give up.",
+    "durationSeconds": 14400, "recommendedPower": 70, "requiresHeadquarters": 3,
+    "ownerRewards": { "resources": { "supplies": { "min": 200, "max": 300 }, "food": { "min": 60, "max": 100 }, "coins": { "min": 120, "max": 180 } } },
+    "runnerRewards": {
+      "resources": { "gearParts": { "min": 50, "max": 70 }, "coins": { "min": 100, "max": 150 } },
+      "gear": { "chancePercent": 60, "entries": [ { "id": "barkweave-mail", "weight": 2 }, { "id": "falconer-gauntlet", "weight": 2 }, { "id": "guardian-bow", "weight": 2 }, { "id": "wildheart-cloak", "weight": 1 } ] }
+    }
+  },
+
+  // ---------- Headquarters 4 ----------
+  {
+    "id": "mountain-rescue", "name": "Mountain Rescue", "type": "rescue",
+    "description": "A long climb to reach birds of prey trapped in the high cliffs.",
+    "durationSeconds": 28800, "recommendedPower": 100, "requiresHeadquarters": 4,
+    "ownerRewards": {
+      "resources": { "supplies": { "min": 400, "max": 600 }, "medicine": { "min": 100, "max": 160 }, "coins": { "min": 150, "max": 250 } },
+      "animals": { "chancePercent": 100, "entries": [ { "id": "hawk", "weight": 2 }, { "id": "badger", "weight": 1 } ] },
+      "animalRolls": 3
+    },
+    "runnerRewards": {
+      "resources": { "gearParts": { "min": 80, "max": 120 }, "coins": { "min": 150, "max": 250 } },
+      "gear": { "chancePercent": 75, "entries": [ { "id": "warden-helm", "weight": 2 }, { "id": "pathfinder-boots", "weight": 2 }, { "id": "antler-crown", "weight": 1 }, { "id": "wildheart-cloak", "weight": 1 } ] }
+    }
+  }
+]

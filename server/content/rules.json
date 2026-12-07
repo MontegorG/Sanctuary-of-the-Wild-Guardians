@@ -1,0 +1,26 @@
+{
+  // Healed animals a player may keep in the Companion Grove (cosmetic, no rewards).
+  "companionSlots": 2,
+
+  // Resources limited by the Storehouse. Coins and gear parts are uncapped.
+  "cappedResources": [ "supplies", "food", "medicine" ],
+
+  // Upgrading gear from level L to L+1 costs baseCost * L * rarityMultiplier.
+  "gearUpgrades": {
+    "baseCost": { "gearParts": 10, "coins": 20 },
+    "rarityMultiplier": { "common": 1, "uncommon": 2, "rare": 3, "epic": 5 }
+  },
+
+  // Under the recommended power, rewards shrink in proportion, down to minRewardPercent.
+  // Owner resource rewards grow by ownerBonusPercentPerHqLevel for each Headquarters level above 1.
+  "missionRewards": { "minRewardPercent": 50, "ownerBonusPercentPerHqLevel": 25 },
+
+  // Daily Solo Missions: picked from the missions above (those the player's HQ allows).
+  "dailySolo": { "missionsPerDay": 3, "resetHourUtc": 0 },
+
+  // What a brand-new player starts with.
+  "starter": {
+    "resources": { "supplies": 150, "food": 60, "medicine": 40, "coins": 100, "gearParts": 20 },
+    "gear": [ "ranger-cap", "ranger-vest", "work-gloves", "trail-boots", "walking-staff" ]
+  }
+}

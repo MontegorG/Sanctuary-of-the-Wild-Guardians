@@ -1,0 +1,40 @@
+// Buildings. Level 1 is where every player starts (its cost and duration are ignored).
+// "effects" are the totals at that level. Costs are paid when the upgrade starts.
+[
+  {
+    "id": "headquarters",
+    "name": "Headquarters",
+    "description": "The heart of the sanctuary. Its level gates other upgrades, sets how many missions can run at once, and improves mission rewards.",
+    "levels": [
+      { "level": 1, "cost": {}, "durationSeconds": 0, "requiresHeadquarters": 0, "effects": { "missionSlots": 2 } },
+      { "level": 2, "cost": { "supplies": 100, "coins": 50 }, "durationSeconds": 300, "requiresHeadquarters": 1, "effects": { "missionSlots": 3 } },
+      { "level": 3, "cost": { "supplies": 300, "coins": 150 }, "durationSeconds": 1800, "requiresHeadquarters": 2, "effects": { "missionSlots": 3 } },
+      { "level": 4, "cost": { "supplies": 800, "coins": 400 }, "durationSeconds": 7200, "requiresHeadquarters": 3, "effects": { "missionSlots": 4 } },
+      { "level": 5, "cost": { "supplies": 2000, "coins": 1000 }, "durationSeconds": 21600, "requiresHeadquarters": 4, "effects": { "missionSlots": 5 } }
+    ]
+  },
+  {
+    "id": "clinic",
+    "name": "Clinic",
+    "description": "The pens where rescued animals recover. Upgrades add pens and speed up recovery.",
+    "levels": [
+      { "level": 1, "cost": {}, "durationSeconds": 0, "requiresHeadquarters": 0, "effects": { "clinicCapacity": 2, "rehabSpeedPercent": 0 } },
+      { "level": 2, "cost": { "supplies": 80, "medicine": 20 }, "durationSeconds": 240, "requiresHeadquarters": 2, "effects": { "clinicCapacity": 3, "rehabSpeedPercent": 10 } },
+      { "level": 3, "cost": { "supplies": 250, "medicine": 60 }, "durationSeconds": 1500, "requiresHeadquarters": 3, "effects": { "clinicCapacity": 4, "rehabSpeedPercent": 20 } },
+      { "level": 4, "cost": { "supplies": 600, "medicine": 150 }, "durationSeconds": 5400, "requiresHeadquarters": 4, "effects": { "clinicCapacity": 5, "rehabSpeedPercent": 30 } },
+      { "level": 5, "cost": { "supplies": 1500, "medicine": 400 }, "durationSeconds": 18000, "requiresHeadquarters": 5, "effects": { "clinicCapacity": 6, "rehabSpeedPercent": 40 } }
+    ]
+  },
+  {
+    "id": "storehouse",
+    "name": "Storehouse",
+    "description": "Stores supplies, food and medicine. Upgrades raise how much you can hold.",
+    "levels": [
+      { "level": 1, "cost": {}, "durationSeconds": 0, "requiresHeadquarters": 0, "effects": { "storageCap": 500 } },
+      { "level": 2, "cost": { "supplies": 150, "coins": 30 }, "durationSeconds": 240, "requiresHeadquarters": 1, "effects": { "storageCap": 1000 } },
+      { "level": 3, "cost": { "supplies": 400, "coins": 100 }, "durationSeconds": 1500, "requiresHeadquarters": 2, "effects": { "storageCap": 2000 } },
+      { "level": 4, "cost": { "supplies": 900, "coins": 250 }, "durationSeconds": 5400, "requiresHeadquarters": 3, "effects": { "storageCap": 4000 } },
+      { "level": 5, "cost": { "supplies": 2000, "coins": 600 }, "durationSeconds": 18000, "requiresHeadquarters": 4, "effects": { "storageCap": 8000 } }
+    ]
+  }
+]

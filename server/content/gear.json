@@ -1,0 +1,23 @@
+// Gear items. Power at level L = basePower + powerPerLevel * (L - 1).
+[
+  { "id": "ranger-cap",      "name": "Ranger's Cap",        "slot": "head",  "rarity": "common",   "basePower": 3,  "powerPerLevel": 1, "maxLevel": 10 },
+  { "id": "ranger-vest",     "name": "Ranger's Vest",       "slot": "body",  "rarity": "common",   "basePower": 4,  "powerPerLevel": 1, "maxLevel": 10 },
+  { "id": "work-gloves",     "name": "Work Gloves",         "slot": "hands", "rarity": "common",   "basePower": 2,  "powerPerLevel": 1, "maxLevel": 10 },
+  { "id": "trail-boots",     "name": "Trail Boots",         "slot": "feet",  "rarity": "common",   "basePower": 3,  "powerPerLevel": 1, "maxLevel": 10 },
+  { "id": "walking-staff",   "name": "Walking Staff",       "slot": "tool",  "rarity": "common",   "basePower": 4,  "powerPerLevel": 1, "maxLevel": 10 },
+
+  { "id": "scout-hood",      "name": "Scout's Hood",        "slot": "head",  "rarity": "uncommon", "basePower": 6,  "powerPerLevel": 2, "maxLevel": 10 },
+  { "id": "oilskin-coat",    "name": "Oilskin Coat",        "slot": "body",  "rarity": "uncommon", "basePower": 8,  "powerPerLevel": 2, "maxLevel": 10 },
+  { "id": "handlers-gloves", "name": "Handler's Gloves",    "slot": "hands", "rarity": "uncommon", "basePower": 5,  "powerPerLevel": 2, "maxLevel": 10 },
+  { "id": "marsh-waders",    "name": "Marsh Waders",        "slot": "feet",  "rarity": "uncommon", "basePower": 6,  "powerPerLevel": 2, "maxLevel": 10 },
+  { "id": "rescue-net",      "name": "Rescue Net",          "slot": "tool",  "rarity": "uncommon", "basePower": 8,  "powerPerLevel": 2, "maxLevel": 10 },
+
+  { "id": "warden-helm",     "name": "Warden's Helm",       "slot": "head",  "rarity": "rare",     "basePower": 12, "powerPerLevel": 3, "maxLevel": 10 },
+  { "id": "barkweave-mail",  "name": "Barkweave Mail",      "slot": "body",  "rarity": "rare",     "basePower": 15, "powerPerLevel": 3, "maxLevel": 10 },
+  { "id": "falconer-gauntlet","name": "Falconer's Gauntlet","slot": "hands", "rarity": "rare",     "basePower": 10, "powerPerLevel": 3, "maxLevel": 10 },
+  { "id": "pathfinder-boots","name": "Pathfinder Boots",    "slot": "feet",  "rarity": "rare",     "basePower": 12, "powerPerLevel": 3, "maxLevel": 10 },
+  { "id": "guardian-bow",    "name": "Guardian's Bow",      "slot": "tool",  "rarity": "rare",     "basePower": 15, "powerPerLevel": 3, "maxLevel": 10 },
+
+  { "id": "antler-crown",    "name": "Crown of Antlers",    "slot": "head",  "rarity": "epic",     "basePower": 22, "powerPerLevel": 5, "maxLevel": 10 },
+  { "id": "wildheart-cloak", "name": "Wildheart Cloak",     "slot": "tool",  "rarity": "epic",     "basePower": 25, "powerPerLevel": 5, "maxLevel": 10 }
+]

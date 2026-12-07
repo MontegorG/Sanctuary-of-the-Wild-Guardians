@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Sanctuary.Api.Auth;
+using Sanctuary.Api.Game;
 using Sanctuary.Api.Players;
 using Sanctuary.Api.Twitch;
 using Sanctuary.Data;
@@ -39,18 +40,30 @@ builder.Services.AddDbContext<SanctuaryDbContext>(o =>
 builder.Services.AddHttpClient<ITwitchAuthClient, TwitchAuthClient>(c => c.Timeout = TimeSpan.FromSeconds(15));
 
 // ---------- Game services ----------
+// Game data (buildings, species, missions, gear, rules). Invalid data stops startup.
+builder.Services.AddSingleton(_ => Sanctuary.Domain.Content.GameContent.LoadFromDirectory(
+    Path.Combine(AppContext.BaseDirectory, "content")));
 builder.Services.AddSingleton<PendingLoginStore>();
 builder.Services.AddSingleton<SessionTokenService>();
 builder.Services.AddScoped<PlayerService>();
 builder.Services.AddScoped<PlayerSessionService>();
+builder.Services.AddScoped<SanctuaryService>();
+builder.Services.AddScoped<MissionService>();
 
 // ---------- Auth ----------
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
-    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+    .Configure<IOptions<JwtOptions>, TimeProvider>((bearer, jwt, clock) =>
     {
         bearer.MapInboundClaims = false;
         bearer.TokenValidationParameters = jwt.Value.ToValidationParameters();
+        // Check token lifetimes against the same clock that issued them (and that runs game timers).
+        bearer.TokenValidationParameters.LifetimeValidator = (notBefore, expires, _, p) =>
+        {
+            var now = clock.GetUtcNow().UtcDateTime;
+            return (notBefore is null || notBefore.Value <= now + p.ClockSkew)
+                && (expires is null || expires.Value >= now - p.ClockSkew);
+        };
     });
 builder.Services.AddAuthorization();
 
@@ -72,6 +85,9 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .AllowAnyMethod()));
 
 var app = builder.Build();
+
+// Load and validate game content now so bad data fails fast instead of on first request.
+app.Services.GetRequiredService<Sanctuary.Domain.Content.GameContent>();
 
 if (app.Environment.IsDevelopment() && app.Configuration.GetValue("Database:MigrateOnStartup", true))
 {
@@ -95,6 +111,7 @@ app.MapGet("/health", async (SanctuaryDbContext db, CancellationToken ct) =>
         : Results.Json(new { status = "degraded", database = "unreachable" }, statusCode: StatusCodes.Status503ServiceUnavailable));
 
 app.MapAuthEndpoints();
+app.MapSanctuaryEndpoints(includeDevTools: app.Environment.IsDevelopment());
 
 app.MapGet("/me", async (System.Security.Claims.ClaimsPrincipal user, PlayerService players, CancellationToken ct) =>
 {

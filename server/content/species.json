@@ -1,0 +1,35 @@
+// Rescued animal species. careCost is paid when the animal is admitted to a clinic pen.
+// releaseReward is given every time a healed animal is released back to the wild.
+// Kept animals (Companion Grove, see rules.json) are cosmetic and give nothing.
+[
+  {
+    "id": "fox", "name": "Red Fox", "rarity": "common", "rehabMinutes": 30,
+    "careCost": { "food": 10, "medicine": 5 }, "releaseReward": { "coins": 40, "supplies": 20 },
+    "names": [ "Ember", "Rusty", "Juniper", "Sorrel", "Pip" ]
+  },
+  {
+    "id": "owl", "name": "Barn Owl", "rarity": "common", "rehabMinutes": 45,
+    "careCost": { "food": 8, "medicine": 8 }, "releaseReward": { "coins": 45, "medicine": 10 },
+    "names": [ "Hoot", "Willow", "Sage", "Luna", "Moth" ]
+  },
+  {
+    "id": "otter", "name": "River Otter", "rarity": "uncommon", "rehabMinutes": 90,
+    "careCost": { "food": 25, "medicine": 10 }, "releaseReward": { "coins": 90, "food": 30 },
+    "names": [ "Ripple", "Pebble", "Brook", "Splash" ]
+  },
+  {
+    "id": "deer", "name": "Fawn", "rarity": "uncommon", "rehabMinutes": 120,
+    "careCost": { "food": 30, "medicine": 15 }, "releaseReward": { "coins": 100, "supplies": 50 },
+    "names": [ "Clover", "Hazel", "Aspen", "Bramble" ]
+  },
+  {
+    "id": "badger", "name": "Badger", "rarity": "rare", "rehabMinutes": 180,
+    "careCost": { "food": 40, "medicine": 30 }, "releaseReward": { "coins": 200, "supplies": 100 },
+    "names": [ "Digger", "Thistle", "Grubb" ]
+  },
+  {
+    "id": "hawk", "name": "Red-tailed Hawk", "rarity": "rare", "rehabMinutes": 240,
+    "careCost": { "food": 35, "medicine": 40 }, "releaseReward": { "coins": 220, "medicine": 60 },
+    "names": [ "Talon", "Skye", "Cinder" ]
+  }
+]

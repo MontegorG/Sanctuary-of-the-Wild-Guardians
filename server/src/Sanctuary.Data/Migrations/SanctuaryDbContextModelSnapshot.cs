@@ -22,6 +22,200 @@ namespace Sanctuary.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Sanctuary.Domain.Animals.Animal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("AdmittedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("HealedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid>("OwnerPlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("RescuedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SpeciesId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerPlayerId", "Status");
+
+                    b.ToTable("Animals", (string)null);
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Buildings.PlayerBuilding", b =>
+                {
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BuildingId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("UpgradeCompletesAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("UpgradeStartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("PlayerId", "BuildingId");
+
+                    b.ToTable("PlayerBuildings", (string)null);
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Economy.Wallet", b =>
+                {
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Coins")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Food")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GearParts")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Medicine")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Supplies")
+                        .HasColumnType("int");
+
+                    b.HasKey("PlayerId");
+
+                    b.ToTable("Wallets", (string)null);
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Gear.GearItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("AcquiredAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("Equipped")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("GearId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId");
+
+                    b.ToTable("GearItems", (string)null);
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Missions.MissionRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CompletesAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateOnly?>("DayKey")
+                        .HasColumnType("date");
+
+                    b.Property<string>("MissionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset?>("OwnerClaimedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("OwnerPlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Seed")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("TeamPower")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerPlayerId", "DayKey");
+
+                    b.HasIndex("OwnerPlayerId", "OwnerClaimedAt");
+
+                    b.ToTable("MissionRuns", (string)null);
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Missions.MissionRunner", b =>
+                {
+                    b.Property<Guid>("MissionRunId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("ClaimedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Power")
+                        .HasColumnType("int");
+
+                    b.HasKey("MissionRunId", "PlayerId");
+
+                    b.HasIndex("PlayerId", "ClaimedAt");
+
+                    b.ToTable("MissionRunners", (string)null);
+                });
+
             modelBuilder.Entity("Sanctuary.Domain.Players.Player", b =>
                 {
                     b.Property<Guid>("Id")
@@ -128,6 +322,60 @@ namespace Sanctuary.Data.Migrations
                     b.ToTable("TwitchAccounts", (string)null);
                 });
 
+            modelBuilder.Entity("Sanctuary.Domain.Animals.Animal", b =>
+                {
+                    b.HasOne("Sanctuary.Domain.Players.Player", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerPlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Buildings.PlayerBuilding", b =>
+                {
+                    b.HasOne("Sanctuary.Domain.Players.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Economy.Wallet", b =>
+                {
+                    b.HasOne("Sanctuary.Domain.Players.Player", null)
+                        .WithOne()
+                        .HasForeignKey("Sanctuary.Domain.Economy.Wallet", "PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Gear.GearItem", b =>
+                {
+                    b.HasOne("Sanctuary.Domain.Players.Player", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Missions.MissionRun", b =>
+                {
+                    b.HasOne("Sanctuary.Domain.Players.Player", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerPlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Missions.MissionRunner", b =>
+                {
+                    b.HasOne("Sanctuary.Domain.Missions.MissionRun", null)
+                        .WithMany("Runners")
+                        .HasForeignKey("MissionRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Sanctuary.Domain.Players.PlayerSession", b =>
                 {
                     b.HasOne("Sanctuary.Domain.Players.Player", "Player")
@@ -148,6 +396,11 @@ namespace Sanctuary.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Player");
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Missions.MissionRun", b =>
+                {
+                    b.Navigation("Runners");
                 });
 
             modelBuilder.Entity("Sanctuary.Domain.Players.Player", b =>
