@@ -133,7 +133,7 @@ public class AuthManager : MonoBehaviour
         yield return ApiClient.PostJson("/auth/twitch/device", new StartLoginRequest { rememberDevice = RememberDevice }, null, r => start = r);
         if (!start.IsSuccess)
         {
-            Fail(start.IsNetworkError ? "Can't reach the game server. Is it running?" : "Sign-in couldn't start. Please try again.", start);
+            Fail(start.IsNetworkError ? "The sanctuary can't be reached right now. Please try again shortly." : "Sign-in couldn't start. Please try again.", start);
             yield break;
         }
 
@@ -202,7 +202,7 @@ public class AuthManager : MonoBehaviour
             ForgetSavedSession(); // expired or signed out elsewhere: sign in again
             PlayerPrefs.Save();
         }
-        SetStatus(AuthStatus.SignedOut, result.IsNetworkError ? "Can't reach the game server. Is it running?" : string.Empty);
+        SetStatus(AuthStatus.SignedOut, result.IsNetworkError ? "The sanctuary can't be reached right now. Please try again shortly." : string.Empty);
     }
 
     /// <summary>Renews the session a few minutes before it expires, for as long as the game is open.</summary>

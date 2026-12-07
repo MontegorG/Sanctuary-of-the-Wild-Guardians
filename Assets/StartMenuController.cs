@@ -15,7 +15,8 @@ public class StartMenuController : MonoBehaviour
     [SerializeField] private GameObject Loading;
 
     [Header("Optional text fields")]
-    [Tooltip("Shows sign-in progress, the Twitch code, or errors on the start screen.")]
+    [Tooltip("Shows sign-in progress, the Twitch code, or errors on the start screen. " +
+             "Leave empty to create one automatically in the same style as the title, just below the Login button.")]
     [SerializeField] private TMP_Text statusText;
     [Tooltip("Shows the signed-in player's name on the menu screen.")]
     [SerializeField] private TMP_Text playerNameText;
@@ -26,6 +27,7 @@ public class StartMenuController : MonoBehaviour
     {
         ShowStartScreen();
         SetLoading(false);
+        EnsureStatusText();
         authReference.StatusChanged += OnAuthStatusChanged;
 
         if (rememberDeviceToggle != null)
@@ -112,6 +114,45 @@ public class StartMenuController : MonoBehaviour
                 SetLoading(false);
                 break;
         }
+    }
+
+    /// <summary>
+    /// If no status text is assigned, copy the start screen's title text (same font, material and color)
+    /// into a smaller, centered line just below the Login button. Keeps messages in the menu's style.
+    /// </summary>
+    private void EnsureStatusText()
+    {
+        if (statusText != null || startScreen == null)
+        {
+            return;
+        }
+
+        var title = startScreen.GetComponentInChildren<TMP_Text>(true);
+        if (title == null)
+        {
+            return;
+        }
+
+        var label = Instantiate(title.gameObject, startScreen.transform);
+        label.name = "Status Text (auto)";
+        statusText = label.GetComponent<TMP_Text>();
+        statusText.text = string.Empty;
+        statusText.enableAutoSizing = false;
+        statusText.fontSize = Mathf.Round(title.fontSize * 0.4f);
+        statusText.alignment = TextAlignmentOptions.Center;
+        statusText.textWrappingMode = TextWrappingModes.Normal;
+        statusText.raycastTarget = false;
+
+        var rect = (RectTransform)label.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 1f);
+        rect.sizeDelta = new Vector2(600f, 60f);
+
+        var login = startScreen.GetComponentInChildren<UnityEngine.UI.Button>(true);
+        var loginRect = login != null ? (RectTransform)login.transform : null;
+        rect.anchoredPosition = loginRect != null
+            ? loginRect.anchoredPosition - new Vector2(loginRect.anchoredPosition.x, loginRect.sizeDelta.y * 0.5f + 12f)
+            : new Vector2(0f, -170f);
     }
 
     private void ShowStartScreen()
