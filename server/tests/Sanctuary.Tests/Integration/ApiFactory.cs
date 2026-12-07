@@ -21,6 +21,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     public FakeTwitchAuthClient Twitch { get; } = new();
 
+    /// <summary>Server clock. Tests that move it forward should use their own fixture instance.</summary>
+    public Microsoft.Extensions.Time.Testing.FakeTimeProvider Clock { get; } = new(DateTimeOffset.UtcNow);
+
     public string ConnectionString =>
         $"Server=(localdb)\\MSSQLLocalDB;Database={_databaseName};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True";
 
@@ -39,6 +42,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<ITwitchAuthClient>();
             services.AddSingleton<ITwitchAuthClient>(Twitch);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(Clock);
         });
     }
 

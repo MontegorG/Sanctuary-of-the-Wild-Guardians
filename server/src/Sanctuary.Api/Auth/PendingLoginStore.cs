@@ -13,6 +13,8 @@ public sealed class PendingLogin
 
     public required DateTimeOffset ExpiresAt { get; init; }
 
+    public bool RememberDevice { get; init; }
+
     public TimeSpan Interval { get; set; }
 
     public DateTimeOffset NextPollAt { get; set; }
@@ -27,10 +29,11 @@ public sealed class PendingLogin
 /// </summary>
 public sealed class PendingLoginStore(IMemoryCache cache)
 {
-    public PendingLogin Add(string deviceCode, DateTimeOffset now, TimeSpan lifetime, TimeSpan interval)
+    public PendingLogin Add(string deviceCode, DateTimeOffset now, TimeSpan lifetime, TimeSpan interval, bool rememberDevice = false)
     {
         var login = new PendingLogin
         {
+            RememberDevice = rememberDevice,
             LoginId = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant(),
             DeviceCode = deviceCode,
             ExpiresAt = now + lifetime,

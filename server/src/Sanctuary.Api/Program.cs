@@ -42,6 +42,7 @@ builder.Services.AddHttpClient<ITwitchAuthClient, TwitchAuthClient>(c => c.Timeo
 builder.Services.AddSingleton<PendingLoginStore>();
 builder.Services.AddSingleton<SessionTokenService>();
 builder.Services.AddScoped<PlayerService>();
+builder.Services.AddScoped<PlayerSessionService>();
 
 // ---------- Auth ----------
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -101,7 +102,7 @@ app.MapGet("/me", async (System.Security.Claims.ClaimsPrincipal user, PlayerServ
     var player = id is null ? null : await players.GetAsync(id.Value, ct);
     return player is null
         ? Results.Unauthorized()
-        : Results.Ok(new PlayerDto(player.Id, player.DisplayName, player.TwitchAccount?.Login, player.CreatedAt));
+        : Results.Ok(PlayerDto.From(player));
 }).RequireAuthorization();
 
 app.Run();

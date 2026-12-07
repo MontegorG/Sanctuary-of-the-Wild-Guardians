@@ -4,11 +4,15 @@ using Sanctuary.Backend;
 using UnityEngine;
 
 /// <summary>
-/// Signs the player in with Twitch through the Sanctuary backend (Twitch device code flow).
-/// 1. Ask the backend to start a sign-in; it returns a Twitch link.
-/// 2. Open that link in the browser; the player approves on Twitch.
-/// 3. Poll the backend until it confirms, then keep the game session token it returns.
-/// Works the same in the standalone app and the WebGL build, and the Twitch token never reaches the client.
+/// Signs the player in with Twitch through the Sanctuary backend (Twitch device code flow) and keeps them signed in.
+///
+/// Sign-in: ask the backend to start, open the Twitch link, poll until the player approves.
+/// The backend returns a short session token (about an hour) plus a single-use refresh token.
+/// While the game runs, the session is renewed silently before it expires.
+///
+/// "Remember this device" (on by default): the refresh token is saved on this machine and the
+/// session lasts 30 days since the player last played. Off: nothing is saved, so the player signs
+/// in again next launch (or after 12 hours).
 /// </summary>
 public class AuthManager : MonoBehaviour
 {
@@ -21,8 +25,12 @@ public class AuthManager : MonoBehaviour
         Failed,
     }
 
-    private const string TokenKey = "sanctuary.session.token";
-    private const string ExpiryKey = "sanctuary.session.expiresAt";
+    private const string RefreshTokenKey = "sanctuary.refresh.token";
+    private const string RefreshExpiryKey = "sanctuary.refresh.expiresAt";
+    private const string RememberKey = "sanctuary.rememberDevice";
+
+    [Tooltip("Default for the 'Remember this device' option. The player's last choice is saved and used instead.")]
+    [SerializeField] private bool rememberDeviceByDefault = true;
 
     public AuthStatus Status { get; private set; } = AuthStatus.SignedOut;
 
@@ -32,24 +40,51 @@ public class AuthManager : MonoBehaviour
     /// <summary>The code shown on Twitch's page, so the player can check it matches.</summary>
     public string UserCode { get; private set; } = string.Empty;
 
+    /// <summary>Bearer token for API calls. Renewed automatically while signed in.</summary>
     public string SessionToken { get; private set; }
 
     public PlayerDto CurrentPlayer { get; private set; }
 
     public bool IsSignedIn => Status == AuthStatus.SignedIn;
 
+    /// <summary>Bind a Toggle's On Value Changed to <see cref="SetRememberDevice"/>.</summary>
+    public bool RememberDevice { get; private set; }
+
     public event Action<AuthStatus> StatusChanged;
 
+    private string _refreshToken;
+    private DateTimeOffset _sessionExpiresAt;
     private Coroutine _signIn;
+    private Coroutine _keepAlive;
+
+    private void Awake()
+    {
+        RememberDevice = PlayerPrefs.GetInt(RememberKey, rememberDeviceByDefault ? 1 : 0) == 1;
+
+        // Clean up keys from the first version of sign-in.
+        PlayerPrefs.DeleteKey("sanctuary.session.token");
+        PlayerPrefs.DeleteKey("sanctuary.session.expiresAt");
+    }
 
     private void Start()
     {
-        // Resume a saved session if it hasn't expired; the backend confirms it's still valid.
-        var saved = PlayerPrefs.GetString(TokenKey, string.Empty);
-        if (!string.IsNullOrEmpty(saved) && !SavedSessionExpired())
+        var saved = PlayerPrefs.GetString(RefreshTokenKey, string.Empty);
+        if (!string.IsNullOrEmpty(saved) && !SavedRefreshExpired())
         {
             _signIn = StartCoroutine(ResumeSession(saved));
         }
+    }
+
+    /// <summary>For a "Remember this device" Toggle (On Value Changed, dynamic bool).</summary>
+    public void SetRememberDevice(bool remember)
+    {
+        RememberDevice = remember;
+        PlayerPrefs.SetInt(RememberKey, remember ? 1 : 0);
+        if (!remember)
+        {
+            ForgetSavedSession(); // takes effect immediately for this machine
+        }
+        PlayerPrefs.Save();
     }
 
     /// <summary>Starts sign-in. Safe to call repeatedly; does nothing if already signing in or signed in.</summary>
@@ -75,13 +110,17 @@ public class AuthManager : MonoBehaviour
         }
     }
 
+    /// <summary>Signs this device out on the server and forgets the saved session.</summary>
     public void SignOut()
     {
         CancelSignIn();
-        SessionToken = null;
-        CurrentPlayer = null;
-        PlayerPrefs.DeleteKey(TokenKey);
-        PlayerPrefs.DeleteKey(ExpiryKey);
+        if (!string.IsNullOrEmpty(SessionToken))
+        {
+            // Fire and forget: even if this fails, the local session is gone.
+            StartCoroutine(ApiClient.PostJson("/auth/logout", null, SessionToken, _ => { }));
+        }
+        ClearSession();
+        ForgetSavedSession();
         PlayerPrefs.Save();
         SetStatus(AuthStatus.SignedOut, string.Empty);
     }
@@ -91,7 +130,7 @@ public class AuthManager : MonoBehaviour
         SetStatus(AuthStatus.Starting, "Contacting the sanctuary...");
 
         ApiResult start = default;
-        yield return ApiClient.PostJson("/auth/twitch/device", null, null, r => start = r);
+        yield return ApiClient.PostJson("/auth/twitch/device", new StartLoginRequest { rememberDevice = RememberDevice }, null, r => start = r);
         if (!start.IsSuccess)
         {
             Fail(start.IsNetworkError ? "Can't reach the game server. Is it running?" : "Sign-in couldn't start. Please try again.", start);
@@ -128,7 +167,7 @@ public class AuthManager : MonoBehaviour
             }
             if (state == "complete")
             {
-                CompleteSignIn(body.sessionToken, body.expiresAt, body.player);
+                AcceptSession(body);
                 yield break;
             }
             if (state == "expired")
@@ -144,40 +183,104 @@ public class AuthManager : MonoBehaviour
         Fail("The sign-in link expired. Press Start to try again.", default);
     }
 
-    private IEnumerator ResumeSession(string token)
+    private IEnumerator ResumeSession(string refreshToken)
     {
         SetStatus(AuthStatus.Starting, "Welcome back...");
-        ApiResult me = default;
-        yield return ApiClient.Get("/me", token, r => me = r);
 
-        if (me.IsSuccess)
+        ApiResult result = default;
+        yield return ApiClient.PostJson("/auth/refresh", new RefreshRequest { refreshToken = refreshToken }, null, r => result = r);
+        _signIn = null;
+
+        if (result.IsSuccess)
         {
-            SessionToken = token;
-            CurrentPlayer = me.Parse<PlayerDto>();
-            SetStatus(AuthStatus.SignedIn, $"Signed in as {CurrentPlayer.displayName}");
+            AcceptSession(result.Parse<PollLoginResponse>());
+            yield break;
+        }
+
+        if (!result.IsNetworkError)
+        {
+            ForgetSavedSession(); // expired or signed out elsewhere: sign in again
+            PlayerPrefs.Save();
+        }
+        SetStatus(AuthStatus.SignedOut, result.IsNetworkError ? "Can't reach the game server. Is it running?" : string.Empty);
+    }
+
+    /// <summary>Renews the session a few minutes before it expires, for as long as the game is open.</summary>
+    private IEnumerator KeepAlive()
+    {
+        while (IsSignedIn && !string.IsNullOrEmpty(_refreshToken))
+        {
+            var wait = (_sessionExpiresAt - DateTimeOffset.UtcNow - TimeSpan.FromMinutes(5)).TotalSeconds;
+            yield return new WaitForSecondsRealtime((float)Math.Max(30, wait));
+
+            ApiResult result = default;
+            yield return ApiClient.PostJson("/auth/refresh", new RefreshRequest { refreshToken = _refreshToken }, null, r => result = r);
+
+            if (result.IsSuccess)
+            {
+                StoreTokens(result.Parse<PollLoginResponse>());
+            }
+            else if (!result.IsNetworkError)
+            {
+                // Session ended (signed out elsewhere, or a short session ran out).
+                _keepAlive = null;
+                ClearSession();
+                ForgetSavedSession();
+                PlayerPrefs.Save();
+                SetStatus(AuthStatus.SignedOut, "Your session ended. Please sign in again.");
+                yield break;
+            }
+            // Network error: try again shortly.
+        }
+        _keepAlive = null;
+    }
+
+    private void AcceptSession(PollLoginResponse body)
+    {
+        _signIn = null;
+        CurrentPlayer = body.player;
+        StoreTokens(body);
+        SetStatus(AuthStatus.SignedIn, $"Signed in as {CurrentPlayer?.displayName}");
+        if (_keepAlive == null)
+        {
+            _keepAlive = StartCoroutine(KeepAlive());
+        }
+    }
+
+    private void StoreTokens(PollLoginResponse body)
+    {
+        SessionToken = body.sessionToken;
+        _refreshToken = body.refreshToken;
+        _sessionExpiresAt = DateTimeOffset.TryParse(body.expiresAt, out var exp) ? exp : DateTimeOffset.UtcNow.AddMinutes(30);
+
+        if (RememberDevice && body.rememberDevice)
+        {
+            PlayerPrefs.SetString(RefreshTokenKey, body.refreshToken);
+            PlayerPrefs.SetString(RefreshExpiryKey, body.refreshExpiresAt ?? string.Empty);
         }
         else
         {
-            // Expired or revoked session (or server down): start fresh when the player presses Start.
-            if (!me.IsNetworkError)
-            {
-                PlayerPrefs.DeleteKey(TokenKey);
-                PlayerPrefs.DeleteKey(ExpiryKey);
-            }
-            SetStatus(AuthStatus.SignedOut, string.Empty);
+            ForgetSavedSession();
         }
-        _signIn = null;
+        PlayerPrefs.Save();
     }
 
-    private void CompleteSignIn(string token, string expiresAt, PlayerDto player)
+    private void ClearSession()
     {
-        SessionToken = token;
-        CurrentPlayer = player;
-        PlayerPrefs.SetString(TokenKey, token);
-        PlayerPrefs.SetString(ExpiryKey, expiresAt ?? string.Empty);
-        PlayerPrefs.Save();
-        _signIn = null;
-        SetStatus(AuthStatus.SignedIn, $"Signed in as {player?.displayName}");
+        if (_keepAlive != null)
+        {
+            StopCoroutine(_keepAlive);
+            _keepAlive = null;
+        }
+        SessionToken = null;
+        _refreshToken = null;
+        CurrentPlayer = null;
+    }
+
+    private static void ForgetSavedSession()
+    {
+        PlayerPrefs.DeleteKey(RefreshTokenKey);
+        PlayerPrefs.DeleteKey(RefreshExpiryKey);
     }
 
     private void Fail(string message, ApiResult result)
@@ -187,10 +290,10 @@ public class AuthManager : MonoBehaviour
         SetStatus(AuthStatus.Failed, message);
     }
 
-    private static bool SavedSessionExpired()
+    private static bool SavedRefreshExpired()
     {
-        var raw = PlayerPrefs.GetString(ExpiryKey, string.Empty);
-        return !DateTimeOffset.TryParse(raw, out var expires) || expires <= DateTimeOffset.UtcNow.AddMinutes(5);
+        var raw = PlayerPrefs.GetString(RefreshExpiryKey, string.Empty);
+        return !DateTimeOffset.TryParse(raw, out var expires) || expires <= DateTimeOffset.UtcNow;
     }
 
     private void SetStatus(AuthStatus status, string message)

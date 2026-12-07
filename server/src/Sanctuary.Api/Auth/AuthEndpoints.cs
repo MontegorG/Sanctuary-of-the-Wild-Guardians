@@ -10,17 +10,36 @@ public sealed record StartLoginResponse(
     int ExpiresInSeconds,
     int PollIntervalSeconds);
 
+public sealed record StartLoginRequest(bool RememberDevice = false);
+
 public sealed record PollLoginRequest(string LoginId);
 
-public sealed record PlayerDto(Guid Id, string DisplayName, string? TwitchLogin, DateTimeOffset CreatedAt);
+public sealed record RefreshRequest(string RefreshToken);
 
-/// <summary>status is one of: pending, complete, expired, failed.</summary>
+public sealed record PlayerDto(Guid Id, string DisplayName, string? TwitchLogin, DateTimeOffset CreatedAt)
+{
+    public static PlayerDto From(Domain.Players.Player p) => new(p.Id, p.DisplayName, p.TwitchAccount?.Login, p.CreatedAt);
+}
+
+/// <summary>
+/// status is one of: pending, complete, expired, failed.
+/// On complete: SessionToken is short-lived (sent as Bearer), RefreshToken renews it via /auth/refresh.
+/// </summary>
 public sealed record PollLoginResponse(
     string Status,
     int? PollIntervalSeconds = null,
     string? SessionToken = null,
     DateTimeOffset? ExpiresAt = null,
-    PlayerDto? Player = null);
+    string? RefreshToken = null,
+    DateTimeOffset? RefreshExpiresAt = null,
+    bool? RememberDevice = null,
+    PlayerDto? Player = null)
+{
+    public static PollLoginResponse Complete(AuthTokens t) => new("complete",
+        SessionToken: t.SessionToken, ExpiresAt: t.ExpiresAt,
+        RefreshToken: t.RefreshToken, RefreshExpiresAt: t.RefreshExpiresAt,
+        RememberDevice: t.RememberDevice, Player: PlayerDto.From(t.Player));
+}
 
 public static class AuthEndpoints
 {
@@ -31,7 +50,7 @@ public static class AuthEndpoints
         var group = app.MapGroup("/auth/twitch").RequireRateLimiting(RateLimitPolicy);
 
         // Step 1: the game asks to sign in. We start Twitch's device flow and hand back a link to open.
-        group.MapPost("/device", async (ITwitchAuthClient twitch, PendingLoginStore store, TimeProvider clock, CancellationToken ct) =>
+        group.MapPost("/device", async (StartLoginRequest? request, ITwitchAuthClient twitch, PendingLoginStore store, TimeProvider clock, CancellationToken ct) =>
         {
             DeviceAuthorization device;
             try
@@ -44,7 +63,8 @@ public static class AuthEndpoints
             }
 
             var pending = store.Add(device.DeviceCode, clock.GetUtcNow(),
-                TimeSpan.FromSeconds(device.ExpiresInSeconds), TimeSpan.FromSeconds(device.IntervalSeconds));
+                TimeSpan.FromSeconds(device.ExpiresInSeconds), TimeSpan.FromSeconds(device.IntervalSeconds),
+                request?.RememberDevice ?? false);
 
             return Results.Ok(new StartLoginResponse(
                 pending.LoginId, device.UserCode, device.VerificationUri, device.ExpiresInSeconds, device.IntervalSeconds));
@@ -56,7 +76,7 @@ public static class AuthEndpoints
             ITwitchAuthClient twitch,
             PendingLoginStore store,
             PlayerService players,
-            SessionTokenService tokens,
+            PlayerSessionService sessions,
             TimeProvider clock,
             CancellationToken ct) =>
         {
@@ -114,11 +134,8 @@ public static class AuthEndpoints
                         }
 
                         var player = await players.SignInWithTwitchAsync(identity, ct);
-                        var session = tokens.Issue(player);
-                        return Results.Ok(new PollLoginResponse("complete",
-                            SessionToken: session.Token,
-                            ExpiresAt: session.ExpiresAt,
-                            Player: new PlayerDto(player.Id, player.DisplayName, player.TwitchAccount?.Login, player.CreatedAt)));
+                        var signedIn = await sessions.CreateAsync(player, pending.RememberDevice, ct);
+                        return Results.Ok(PollLoginResponse.Complete(signedIn));
 
                     default:
                         store.Remove(pending.LoginId);
@@ -130,6 +147,25 @@ public static class AuthEndpoints
                 pending.Gate.Release();
             }
         });
+
+        // Renew a session without Twitch. Each refresh token works once; the response carries the next one.
+        app.MapPost("/auth/refresh", async (RefreshRequest request, PlayerSessionService sessions, CancellationToken ct) =>
+        {
+            var result = await sessions.RefreshAsync(request.RefreshToken, ct);
+            return result.Outcome == RefreshOutcome.Ok
+                ? Results.Ok(PollLoginResponse.Complete(result.Tokens!))
+                : Results.Json(new PollLoginResponse("expired"), statusCode: StatusCodes.Status401Unauthorized);
+        }).RequireRateLimiting(RateLimitPolicy);
+
+        // Sign this device out (the Quit button).
+        app.MapPost("/auth/logout", async (System.Security.Claims.ClaimsPrincipal user, PlayerSessionService sessions, CancellationToken ct) =>
+        {
+            if (user.GetSessionId() is { } sessionId && user.GetPlayerId() is { } playerId)
+            {
+                await sessions.RevokeAsync(sessionId, playerId, ct);
+            }
+            return Results.NoContent();
+        }).RequireAuthorization();
 
         return app;
     }

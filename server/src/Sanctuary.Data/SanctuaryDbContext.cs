@@ -9,6 +9,8 @@ public class SanctuaryDbContext(DbContextOptions<SanctuaryDbContext> options) : 
 
     public DbSet<TwitchAccount> TwitchAccounts => Set<TwitchAccount>();
 
+    public DbSet<PlayerSession> PlayerSessions => Set<PlayerSession>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Player>(e =>
@@ -31,6 +33,19 @@ public class SanctuaryDbContext(DbContextOptions<SanctuaryDbContext> options) : 
             e.Property(t => t.DisplayName).HasMaxLength(64).IsRequired();
             e.HasIndex(t => t.TwitchUserId).IsUnique();
             e.HasIndex(t => t.PlayerId).IsUnique();
+        });
+
+        modelBuilder.Entity<PlayerSession>(e =>
+        {
+            e.ToTable("PlayerSessions");
+            e.HasKey(s => s.Id);
+            // Concurrency token: two refreshes racing with the same token can't both win.
+            e.Property(s => s.TokenHash).HasMaxLength(64).IsRequired().IsConcurrencyToken();
+            e.Property(s => s.PreviousTokenHash).HasMaxLength(64);
+            e.HasIndex(s => s.TokenHash).IsUnique();
+            e.HasIndex(s => s.PreviousTokenHash);
+            e.HasIndex(s => s.PlayerId);
+            e.HasOne(s => s.Player).WithMany().HasForeignKey(s => s.PlayerId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

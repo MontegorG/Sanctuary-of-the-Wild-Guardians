@@ -18,7 +18,14 @@ public sealed class JwtOptions
     /// <summary>HMAC key, at least 32 bytes. Lives in user secrets / App Service settings only.</summary>
     public string SigningKey { get; set; } = string.Empty;
 
-    public int LifetimeHours { get; set; } = 24;
+    /// <summary>Lifetime of the short access token. The game refreshes it silently.</summary>
+    public int AccessTokenMinutes { get; set; } = 60;
+
+    /// <summary>"Remember this device": the session lasts this long since the player last played.</summary>
+    public int RememberDeviceDays { get; set; } = 30;
+
+    /// <summary>Without "Remember this device": the session ends after this long (and isn't saved on the device).</summary>
+    public int SessionHours { get; set; } = 12;
 
     public SymmetricSecurityKey GetKey()
     {
@@ -52,10 +59,12 @@ public sealed class SessionTokenService(IOptions<JwtOptions> options, TimeProvid
 {
     private readonly JwtOptions _options = options.Value;
 
-    public SessionToken Issue(Player player)
+    public const string SessionIdClaim = "sid";
+
+    public SessionToken Issue(Player player, Guid sessionId)
     {
         var now = clock.GetUtcNow();
-        var expires = now.AddHours(_options.LifetimeHours);
+        var expires = now.AddMinutes(_options.AccessTokenMinutes);
         var descriptor = new SecurityTokenDescriptor
         {
             Issuer = _options.Issuer,
@@ -67,6 +76,7 @@ public sealed class SessionTokenService(IOptions<JwtOptions> options, TimeProvid
             [
                 new Claim(JwtRegisteredClaimNames.Sub, player.Id.ToString()),
                 new Claim("name", player.DisplayName),
+                new Claim(SessionIdClaim, sessionId.ToString()),
             ]),
             SigningCredentials = new SigningCredentials(_options.GetKey(), SecurityAlgorithms.HmacSha256),
         };
@@ -82,5 +92,11 @@ public static class ClaimsPrincipalExtensions
     {
         var sub = user.FindFirstValue(JwtRegisteredClaimNames.Sub);
         return Guid.TryParse(sub, out var id) ? id : null;
+    }
+
+    public static Guid? GetSessionId(this ClaimsPrincipal user)
+    {
+        var sid = user.FindFirstValue(SessionTokenService.SessionIdClaim);
+        return Guid.TryParse(sid, out var id) ? id : null;
     }
 }

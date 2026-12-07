@@ -19,12 +19,20 @@ public class StartMenuController : MonoBehaviour
     [SerializeField] private TMP_Text statusText;
     [Tooltip("Shows the signed-in player's name on the menu screen.")]
     [SerializeField] private TMP_Text playerNameText;
+    [Tooltip("Optional 'Remember this device' toggle on the start screen. Just assign it; no event wiring needed.")]
+    [SerializeField] private UnityEngine.UI.Toggle rememberDeviceToggle;
 
     private void Start()
     {
         ShowStartScreen();
         SetLoading(false);
         authReference.StatusChanged += OnAuthStatusChanged;
+
+        if (rememberDeviceToggle != null)
+        {
+            rememberDeviceToggle.SetIsOnWithoutNotify(authReference.RememberDevice);
+            rememberDeviceToggle.onValueChanged.AddListener(authReference.SetRememberDevice);
+        }
 
         // A saved session may already be resuming.
         OnAuthStatusChanged(authReference.Status);
@@ -35,6 +43,10 @@ public class StartMenuController : MonoBehaviour
         if (authReference != null)
         {
             authReference.StatusChanged -= OnAuthStatusChanged;
+        }
+        if (rememberDeviceToggle != null && authReference != null)
+        {
+            rememberDeviceToggle.onValueChanged.RemoveListener(authReference.SetRememberDevice);
         }
     }
 
@@ -88,6 +100,12 @@ public class StartMenuController : MonoBehaviour
                 SetLoading(false);
                 SetText(playerNameText, authReference.CurrentPlayer?.displayName);
                 ShowMenuScreen();
+                break;
+
+            case AuthManager.AuthStatus.SignedOut:
+                // Also covers a session that ends while the menu is open.
+                SetLoading(false);
+                ShowStartScreen();
                 break;
 
             default:

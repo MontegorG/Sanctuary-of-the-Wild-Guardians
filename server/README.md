@@ -36,9 +36,16 @@ dotnet run --project src/Sanctuary.Api --launch-profile https
 The API listens on `https://localhost:7193`. In Development it creates/updates the local `SanctuaryDev` LocalDB database automatically.
 
 - `GET /health` → database status
-- `POST /auth/twitch/device` → starts a Twitch sign-in, returns a Twitch link
-- `POST /auth/twitch/device/poll` `{ "loginId": "..." }` → `pending` until the player approves, then `complete` with a session token
+- `POST /auth/twitch/device` `{ "rememberDevice": true }` → starts a Twitch sign-in, returns a Twitch link
+- `POST /auth/twitch/device/poll` `{ "loginId": "..." }` → `pending` until the player approves, then `complete` with a session token (1 hour) and a refresh token
+- `POST /auth/refresh` `{ "refreshToken": "..." }` → new session + new refresh token (each refresh token works once)
+- `POST /auth/logout` (Bearer) → signs this device out
 - `GET /me` (with `Authorization: Bearer <session token>`) → the signed-in player
+
+**Sessions:** with "Remember this device" the session lasts 30 days since the player last played (sliding);
+without it, 12 hours and nothing is saved on the device. Only a SHA-256 hash of each refresh token is stored.
+If an already-used refresh token shows up again, the session is revoked (protects against copied tokens).
+Lifetimes are configurable under `Jwt` in `appsettings.json`.
 
 ## Test
 
@@ -54,7 +61,7 @@ The game never handles a Twitch token. The server runs Twitch's
 [device code flow](https://dev.twitch.tv/docs/authentication/getting-tokens-oauth/#device-code-grant-flow):
 it starts the flow, the player approves on twitch.tv, the server receives the Twitch token, validates it
 (including that it was issued to our client id), reads the user's id and name, **revokes the token**, and
-issues the game's own 24-hour session token (JWT). Because no Twitch token is kept, there's no ongoing
+issues the game's own session (see Sessions above). Because no Twitch token is kept, there's no ongoing
 Twitch session to re-validate hourly.
 
 ## Database migrations

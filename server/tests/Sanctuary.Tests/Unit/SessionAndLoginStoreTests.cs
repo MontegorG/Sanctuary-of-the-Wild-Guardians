@@ -12,30 +12,32 @@ public class SessionTokenServiceTests
     private static readonly JwtOptions Options = new()
     {
         SigningKey = "unit-test-signing-key-that-is-long-enough-123456",
-        LifetimeHours = 24,
+        AccessTokenMinutes = 60,
     };
 
     [Fact]
-    public void Issued_token_validates_and_carries_player_id()
+    public void Issued_token_validates_and_carries_player_and_session_ids()
     {
         var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
         var service = new SessionTokenService(Microsoft.Extensions.Options.Options.Create(Options), clock);
         var player = new Player { DisplayName = "WildKeeper" };
+        var sessionId = Guid.NewGuid();
 
-        var session = service.Issue(player);
+        var session = service.Issue(player, sessionId);
 
         var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
         var principal = handler.ValidateToken(session.Token, Options.ToValidationParameters(), out _);
         Assert.Equal(player.Id, principal.GetPlayerId());
+        Assert.Equal(sessionId, principal.GetSessionId());
         Assert.Equal("WildKeeper", principal.Identity!.Name);
-        Assert.Equal(clock.GetUtcNow().AddHours(24), session.ExpiresAt);
+        Assert.Equal(clock.GetUtcNow().AddMinutes(60), session.ExpiresAt);
     }
 
     [Fact]
     public void Token_signed_with_another_key_is_rejected()
     {
         var service = new SessionTokenService(Microsoft.Extensions.Options.Options.Create(Options), TimeProvider.System);
-        var session = service.Issue(new Player { DisplayName = "x" });
+        var session = service.Issue(new Player { DisplayName = "x" }, Guid.NewGuid());
         var otherKey = new JwtOptions { SigningKey = "a-completely-different-signing-key-0987654321" };
 
         Assert.ThrowsAny<Exception>(() =>

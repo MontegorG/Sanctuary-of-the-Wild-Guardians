@@ -44,6 +44,52 @@ namespace Sanctuary.Data.Migrations
                     b.ToTable("Players", (string)null);
                 });
 
+            modelBuilder.Entity("Sanctuary.Domain.Players.PlayerSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("LastUsedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PreviousTokenHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("RememberDevice")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TokenHash")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlayerId");
+
+                    b.HasIndex("PreviousTokenHash");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("PlayerSessions", (string)null);
+                });
+
             modelBuilder.Entity("Sanctuary.Domain.Players.TwitchAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -80,6 +126,17 @@ namespace Sanctuary.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("TwitchAccounts", (string)null);
+                });
+
+            modelBuilder.Entity("Sanctuary.Domain.Players.PlayerSession", b =>
+                {
+                    b.HasOne("Sanctuary.Domain.Players.Player", "Player")
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Player");
                 });
 
             modelBuilder.Entity("Sanctuary.Domain.Players.TwitchAccount", b =>
