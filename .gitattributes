@@ -1,0 +1,30 @@
+* text=auto
+
+# Code
+*.cs     text diff=csharp
+*.shader text
+*.json   text
+*.md     text
+
+# Unity YAML assets (merge with Unity's Smart Merge tool if configured)
+*.unity  text merge=unityyamlmerge
+*.prefab text merge=unityyamlmerge
+*.asset  text merge=unityyamlmerge
+*.meta   text merge=unityyamlmerge
+*.anim   text merge=unityyamlmerge
+*.controller text merge=unityyamlmerge
+*.mat    text merge=unityyamlmerge
+
+# Binaries
+*.png binary
+*.jpg binary
+*.psd binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.dll binary
+*.so binary
+*.dylib binary
