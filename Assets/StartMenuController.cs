@@ -32,6 +32,12 @@ public class StartMenuController : MonoBehaviour
     [Tooltip("'Remember this device' toggle on the start screen. Just assign it; no event wiring needed.")]
     [SerializeField] private Toggle rememberDeviceToggle;
 
+    [Header("Timing")]
+    [Tooltip("Seconds a short notice (like 'Sign-in cancelled.') stays before fading out.")]
+    [SerializeField] private float noticeSeconds = 5f;
+    [SerializeField] private float noticeFadeSeconds = 1f;
+
+    private Coroutine _fade;
     private RectTransform _loginRect;
     private RectTransform _cancelRect;
     private Vector2 _loginHome;
@@ -42,6 +48,7 @@ public class StartMenuController : MonoBehaviour
         SetLoading(false);
         SetUpLoginButtons();
         EnsureStatusText();
+        KeepButtonsLightAfterClick();
         authReference.StatusChanged += OnAuthStatusChanged;
 
         if (rememberDeviceToggle != null)
@@ -114,7 +121,7 @@ public class StartMenuController : MonoBehaviour
 
     private void OnAuthStatusChanged(AuthManager.AuthStatus status)
     {
-        SetText(statusText, status == AuthManager.AuthStatus.SignedIn ? string.Empty : authReference.StatusMessage);
+        ShowStatus(status == AuthManager.AuthStatus.SignedIn ? string.Empty : authReference.StatusMessage);
         ShowCancel(authReference.IsSigningIn);
 
         switch (status)
@@ -228,7 +235,57 @@ public class StartMenuController : MonoBehaviour
         _cancelRect.anchoredPosition = new Vector2(_loginHome.x + total / 2f - cancelWidth / 2f, _loginHome.y);
     }
 
+    /// <summary>
+    /// Unity keeps a clicked button in its "Selected" state, which uses the dark hover color until you click
+    /// elsewhere, so a pressed button looks stuck. Making Selected look like Normal means a button returns to
+    /// its light color after a click and darkens again on hover, showing it can still be pressed.
+    /// </summary>
+    private void KeepButtonsLightAfterClick()
+    {
+        var root = startScreen != null ? startScreen.transform.root : transform;
+        foreach (var button in root.GetComponentsInChildren<Button>(true))
+        {
+            var colors = button.colors;
+            colors.selectedColor = colors.normalColor;
+            button.colors = colors;
+        }
+    }
+
     // ---------- Status line ----------
+
+    /// <summary>Shows a message; short notices (like "Sign-in cancelled.") fade out after a few seconds.</summary>
+    private void ShowStatus(string message)
+    {
+        if (_fade != null)
+        {
+            StopCoroutine(_fade);
+            _fade = null;
+        }
+        if (statusText == null)
+        {
+            return;
+        }
+
+        statusText.text = message ?? string.Empty;
+        statusText.alpha = 1f;
+        if (message == AuthMessages.Cancelled)
+        {
+            _fade = StartCoroutine(FadeStatus());
+        }
+    }
+
+    private System.Collections.IEnumerator FadeStatus()
+    {
+        yield return new WaitForSecondsRealtime(noticeSeconds);
+        for (var t = 0f; t < noticeFadeSeconds; t += Time.unscaledDeltaTime)
+        {
+            statusText.alpha = 1f - t / noticeFadeSeconds;
+            yield return null;
+        }
+        statusText.text = string.Empty;
+        statusText.alpha = 1f;
+        _fade = null;
+    }
 
     /// <summary>
     /// If no status text is assigned, copy the start screen's title text (same font and outline) into a
