@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sanctuary.Api/Sanctuary.Api.csproj" />
+    <Project Path="src/Sanctuary.Data/Sanctuary.Data.csproj" />
+    <Project Path="src/Sanctuary.Domain/Sanctuary.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sanctuary.Tests/Sanctuary.Tests.csproj" />
+  </Folder>
+</Solution>

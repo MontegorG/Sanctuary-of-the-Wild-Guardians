@@ -51,6 +51,8 @@ crashlytics-build.properties
 /server/**/obj/
 /server/**/*.user
 /server/**/TestResults/
+# The Unity rules above ignore *.csproj; the server's project files must be tracked.
+!/server/**/*.csproj
 
 # ---------- Twitch extension (later phase) ----------
 /extension/node_modules/

@@ -1,5 +1,11 @@
+using TMPro;
 using UnityEngine;
 
+/// <summary>
+/// Start screen flow: Start -> Twitch sign-in (via the backend) -> main menu.
+/// Button hooks (Authenticate, Quit, Options, Back, Continue) keep the same names as before,
+/// so the existing scene wiring still works.
+/// </summary>
 public class StartMenuController : MonoBehaviour
 {
     [SerializeField] private AuthManager authReference;
@@ -7,51 +13,47 @@ public class StartMenuController : MonoBehaviour
     [SerializeField] private GameObject menuScreen;
     [SerializeField] private GameObject optionsScreen;
     [SerializeField] private GameObject Loading;
-    private bool start;
 
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
+    [Header("Optional text fields")]
+    [Tooltip("Shows sign-in progress, the Twitch code, or errors on the start screen.")]
+    [SerializeField] private TMP_Text statusText;
+    [Tooltip("Shows the signed-in player's name on the menu screen.")]
+    [SerializeField] private TMP_Text playerNameText;
+
+    private void Start()
     {
-        startScreen.SetActive(true);
-        menuScreen.SetActive(false);
-        optionsScreen.SetActive(false);
-        start = false;
+        ShowStartScreen();
+        SetLoading(false);
+        authReference.StatusChanged += OnAuthStatusChanged;
+
+        // A saved session may already be resuming.
+        OnAuthStatusChanged(authReference.Status);
     }
 
-    // Update is called once per frame
-    void Update()
+    private void OnDestroy()
     {
-        if (start && !authReference.UpdateAuthState())
+        if (authReference != null)
         {
-            startScreen.SetActive(true);
-            menuScreen.SetActive(false);
-            optionsScreen.SetActive(false);
-            Authenticate();
-        }
-        else if (start && authReference.UpdateAuthState() && Loading.activeSelf)
-        {
-            Authenticate();
+            authReference.StatusChanged -= OnAuthStatusChanged;
         }
     }
 
+    /// <summary>Start button.</summary>
     public void Authenticate()
     {
-        authReference.GetAuthInformation();
-        start = true;
-        Loading.SetActive(true);
-        if (authReference.UpdateAuthState() && Loading.activeSelf)
+        if (authReference.IsSignedIn)
         {
-            Loading.SetActive(false);
-            startScreen.SetActive(false);
-            menuScreen.SetActive(true);
+            ShowMenuScreen();
+            return;
         }
+        authReference.BeginSignIn();
     }
 
+    /// <summary>Quit button on the menu: sign out and return to the start screen.</summary>
     public void Quit()
     {
-        start = false;
-        startScreen.SetActive(true);
-        menuScreen.SetActive(false);
+        authReference.SignOut();
+        ShowStartScreen();
     }
 
     public void Options()
@@ -68,6 +70,53 @@ public class StartMenuController : MonoBehaviour
 
     public void Continue()
     {
+        // Phase 2: load the sanctuary scene.
+    }
 
+    private void OnAuthStatusChanged(AuthManager.AuthStatus status)
+    {
+        SetText(statusText, authReference.StatusMessage);
+
+        switch (status)
+        {
+            case AuthManager.AuthStatus.Starting:
+            case AuthManager.AuthStatus.WaitingForTwitch:
+                SetLoading(true);
+                break;
+
+            case AuthManager.AuthStatus.SignedIn:
+                SetLoading(false);
+                SetText(playerNameText, authReference.CurrentPlayer?.displayName);
+                ShowMenuScreen();
+                break;
+
+            default:
+                SetLoading(false);
+                break;
+        }
+    }
+
+    private void ShowStartScreen()
+    {
+        startScreen.SetActive(true);
+        menuScreen.SetActive(false);
+        optionsScreen.SetActive(false);
+    }
+
+    private void ShowMenuScreen()
+    {
+        startScreen.SetActive(false);
+        menuScreen.SetActive(true);
+        optionsScreen.SetActive(false);
+    }
+
+    private void SetLoading(bool on)
+    {
+        if (Loading != null) Loading.SetActive(on);
+    }
+
+    private static void SetText(TMP_Text field, string value)
+    {
+        if (field != null) field.text = value ?? string.Empty;
     }
 }
