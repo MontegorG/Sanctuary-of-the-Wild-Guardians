@@ -39,6 +39,7 @@ public class StartMenuController : MonoBehaviour
 
     private Coroutine _fade;
     private Sanctuary.Game.SanctuaryHud _hud;
+    private Sanctuary.Game.Dialog _dialog;
     private RectTransform _loginRect;
     private RectTransform _cancelRect;
     private Vector2 _loginHome;
@@ -87,6 +88,29 @@ public class StartMenuController : MonoBehaviour
             authReference.ReopenTwitchPage();
             return;
         }
+        if (authReference.IsSigningIn || _dialog != null)
+        {
+            return;
+        }
+
+        // Ask before sending the player to Twitch whether this device should remember them.
+        var remembered = authReference.RememberDevice;
+        _dialog = Sanctuary.Game.Dialog.Show(
+            "Remember this device?",
+            "Next, Twitch will open in your browser so you can sign in.\n\n" +
+            "Remember this device: stay signed in on this computer for 30 days after you last play.\n" +
+            "Just this time: you'll sign in with Twitch again next time you open the game.\n" +
+            "(Choose \"Just this time\" on a shared computer.)",
+            new Sanctuary.Game.Dialog.Choice("Remember me", remembered, () => SignInRemembering(true)),
+            new Sanctuary.Game.Dialog.Choice("Just this time", !remembered, () => SignInRemembering(false)),
+            new Sanctuary.Game.Dialog.Choice("Cancel", false, () => _dialog = null));
+    }
+
+    private void SignInRemembering(bool remember)
+    {
+        _dialog = null;
+        authReference.SetRememberDevice(remember);
+        if (rememberDeviceToggle != null) rememberDeviceToggle.SetIsOnWithoutNotify(remember);
         authReference.BeginSignIn();
     }
 
@@ -96,11 +120,24 @@ public class StartMenuController : MonoBehaviour
         authReference.CancelSignIn();
     }
 
-    /// <summary>Logout button on the menu: sign out and return to the start screen.</summary>
+    /// <summary>Logout button on the menu: confirm, then sign out and return to the start screen.</summary>
     public void Quit()
     {
-        authReference.SignOut();
-        ShowStartScreen();
+        if (_dialog != null)
+        {
+            return;
+        }
+        _dialog = Sanctuary.Game.Dialog.Show(
+            "Log out?",
+            "If you log out, you'll need to sign in with Twitch again the next time you want to play.\n\n" +
+            "Your sanctuary, animals and gear are saved either way.",
+            new Sanctuary.Game.Dialog.Choice("Log out", true, () =>
+            {
+                _dialog = null;
+                authReference.SignOut();
+                ShowStartScreen();
+            }),
+            new Sanctuary.Game.Dialog.Choice("Stay", false, () => _dialog = null));
     }
 
     public void Options()
